@@ -5,12 +5,12 @@ from PIL import Image, ImageDraw, ImageFont
 
 from server.config import FONTS, DATA_DIR
 
-# Radical char to Sino-Vietnamese name, loaded once
-_RADICAL_SINOVI: dict[str, str] = {}
+# Radical char to its {sinovi, english, ...} entry, loaded once
+_RADICALS: dict[str, dict] = {}
 _radical_path = DATA_DIR / "radicals.json"
 if _radical_path.exists():
     _raw = json.loads(_radical_path.read_text(encoding="utf-8"))
-    _RADICAL_SINOVI = {v["char"]: v["sinovi"] for v in _raw.values()}
+    _RADICALS = {v["char"]: v for v in _raw.values()}
 
 # Kana to romaji (Hepburn), loaded once
 _ROMAJI_MONO: dict[str, str] = {}
@@ -184,11 +184,13 @@ def render_wallpaper(kanji: dict, config: dict) -> bytes:
     kun_yomi_text = "、".join(kun_yomi)
     sinovi_text = kanji.get("sinovi", "") if config.get("show_sinovi", True) else ""
     radical_char = kanji.get("radical", "")
+    radical_entry = _RADICALS.get(radical_char, {}) if radical_char else {}
     radical_sv = (
-        _RADICAL_SINOVI.get(radical_char, "")
+        radical_entry.get("sinovi", "")
         if radical_char and config.get("show_sinovi", True)
         else ""
     )
+    radical_english = radical_entry.get("english", "") if radical_char else ""
 
     # Layout metrics
     ja_line_h = real_draw.textbbox((0, 0), "あ", font=readings_font_jp, anchor="lt")[3] + 12
@@ -335,6 +337,10 @@ def render_wallpaper(kanji: dict, config: dict) -> bytes:
                 y_right = max(rb[3], rb2[3])
             else:
                 y_right = rb[3]
+            if radical_english:
+                eng_y = y_right + 24
+                d.text((rad_x, eng_y), radical_english, font=meaning_font, fill=colors["text"], anchor="lt")
+                y_right = d.textbbox((rad_x, eng_y), radical_english, font=meaning_font, anchor="lt")[3]
 
         y = max(y_left, y_right)
 
